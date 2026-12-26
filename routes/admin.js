@@ -125,7 +125,8 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// Block or unblock an account (Admin accounts cannot be blocked)
+// Block or unblock an account (Admin accounts cannot be blocked;
+// Collectors are managed only by their Local Body)
 router.post('/account-status', async (req, res) => {
   const { login_id, status } = req.body;
   if (!login_id || !['Active', 'Blocked'].includes(status))
@@ -134,7 +135,7 @@ router.post('/account-status', async (req, res) => {
   try {
     const [result] = await pool.execute(
       `UPDATE login SET account_status = ?
-       WHERE login_id = ? AND role <> 'Admin'
+       WHERE login_id = ? AND role NOT IN ('Admin', 'Collector')
          AND account_status IN ('Active', 'Blocked')`,
       [status, login_id]
     );

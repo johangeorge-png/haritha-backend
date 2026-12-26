@@ -3,6 +3,9 @@ const express = require('express');
 const { requireAuth, requireRole } = require('./middleware/auth');
 
 const app = express();
+// Before express.json(), so that reports with photos are not cut off at 100 KB
+const violations = require('./routes/violations');
+app.use('/api/violations', violations.open);
 app.use(express.json());
 
 app.use('/api/citizen', require('./routes/citizen'));
@@ -12,4 +15,8 @@ app.use('/api/me', requireAuth, require('./routes/me'));
 app.use('/api/account', requireAuth, require('./routes/account'));
 app.use('/api/admin', requireAuth, requireRole('Admin'), require('./routes/admin_accounts'));
 app.use('/api/localbody', requireAuth, requireRole('Local Body'), require('./routes/localbody'));
+const issues = require('./routes/issues');
+app.use('/api/collector/issues', requireAuth, requireRole('Collector'), issues.collector);
+app.use('/api/localbody/issues', requireAuth, requireRole('Local Body'), issues.localbody);
+app.use('/api/localbody/violations', requireAuth, requireRole('Local Body'), violations.localbody);
 app.listen(3000, () => console.log('Server running on port 3000')); 
