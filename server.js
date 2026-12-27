@@ -19,4 +19,7 @@ const issues = require('./routes/issues');
 app.use('/api/collector/issues', requireAuth, requireRole('Collector'), issues.collector);
 app.use('/api/localbody/issues', requireAuth, requireRole('Local Body'), issues.localbody);
 app.use('/api/localbody/violations', requireAuth, requireRole('Local Body'), violations.localbody);
+const wards = require('./routes/wards');
+app.use('/api/collector', requireAuth, requireRole('Collector'), wards.collector);
+app.use('/api/localbody/wards', requireAuth, requireRole('Local Body'), wards.localbody);
 app.listen(3000, () => console.log('Server running on port 3000')); 
