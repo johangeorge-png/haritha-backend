@@ -37,6 +37,17 @@ collector.get('/households', async (req, res) => {
          ORDER BY u.house_number, u.full_name`,
         [ward]
       );
+      // Today's status of each household
+      const [today] = await pool.execute(
+        `SELECT s.household_login_id, s.status
+         FROM hb_collection s
+         WHERE s.collect_date = CURDATE()`
+      );
+      const byId = new Map(today.map((r) => [r.household_login_id, r.status]));
+      households = households.map((h) => ({
+        ...h,
+        status: byId.get(h.login_id) || 'Pending',
+      }));
     }
     res.json({
       collector_id: req.user.login_id,
@@ -44,6 +55,85 @@ collector.get('/households', async (req, res) => {
       ward,
       households,
     });
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+// True if this household is approved and in the collector's ward
+async function inMyWard(collectorId, householdId) {
+  const ward = await wardOf(collectorId);
+  if (ward === null) return false;
+  const [rows] = await pool.execute(
+    `SELECT l.login_id FROM \`user\` u
+     JOIN login l ON l.login_id = u.login_id
+     WHERE l.login_id = ? AND l.role = 'Citizen'
+       AND l.account_status = 'Active' AND TRIM(u.ward_no) = ?`,
+    [householdId, ward]
+  );
+  return rows.length > 0;
+}
+
+// Mark today's status of a household
+collector.post('/status', async (req, res) => {
+  const { household_id, status } = req.body;
+  if (!Number.isInteger(household_id) ||
+      !['Completed', 'Missed', 'Absent', 'Pending'].includes(status))
+    return res.status(400).json({ error: 'Invalid request' });
+
+  try {
+    if (!(await inMyWard(req.user.login_id, household_id)))
+      return res.status(404).json({ error: 'Household not in your ward' });
+
+    await pool.execute(
+      `INSERT INTO hb_collection
+         (household_login_id, collect_date, status, collector_login_id)
+       VALUES (?, CURDATE(), ?, ?)
+       ON DUPLICATE KEY UPDATE status = ?, collector_login_id = ?`,
+      [household_id, status, req.user.login_id, status, req.user.login_id]
+    );
+    res.json({ message: 'Status saved' });
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+// Waste I have recorded, newest first
+collector.get('/waste', async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT w.wet_kg, w.dry_kg, w.ewaste_kg, w.created_at, u.full_name
+       FROM hb_waste w
+       LEFT JOIN \`user\` u ON u.login_id = w.household_login_id
+       WHERE w.collector_login_id = ?
+       ORDER BY w.id DESC LIMIT 500`,
+      [req.user.login_id]
+    );
+    res.json(rows);
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+collector.post('/waste', async (req, res) => {
+  const { household_id } = req.body;
+  const kg = [req.body.wet, req.body.dry, req.body.ewaste];
+  if (!Number.isInteger(household_id) ||
+      kg.some((n) => typeof n !== 'number' || n < 0 || n > 10000) ||
+      kg[0] + kg[1] + kg[2] <= 0)
+    return res.status(400).json({ error: 'Enter valid weights' });
+
+  try {
+    if (!(await inMyWard(req.user.login_id, household_id)))
+      return res.status(404).json({ error: 'Household not in your ward' });
+
+    await pool.execute(
+      `INSERT INTO hb_waste
+         (collector_login_id, household_login_id, wet_kg, dry_kg, ewaste_kg)
+       VALUES (?, ?, ?, ?, ?)`,
+      [req.user.login_id, household_id, ...kg]
+    );
+    res.status(201).json({ message: 'Waste recorded' });
   } catch (e) {
     fail(res, e);
   }
