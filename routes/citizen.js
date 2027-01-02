@@ -11,6 +11,40 @@ router.post('/register', async (req, res) => {
   if (password.length < 6)
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
+  const mobile = String(phone).replace(/[\s-]/g, '');
+  if (!/^(\+91)?[6-9]\d{9}$/.test(mobile))
+    return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
+  if (email && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email))
+    return res.status(400).json({ error: 'Enter a valid email address' });
+
+  // Stop a phone number or email from being registered twice
+  try {
+    const last10 = mobile.slice(-10);
+    const clean = "RIGHT(REPLACE(REPLACE(phone, ' ', ''), '-', ''), 10)";
+    const [samePhone] = await pool.execute(
+      `SELECT login_id FROM \`user\` WHERE ${clean} = ?
+       UNION SELECT login_id FROM commercial_user WHERE ${clean} = ?
+       UNION SELECT login_id FROM collector WHERE ${clean} = ?
+       UNION SELECT login_id FROM local_body WHERE ${clean} = ?`,
+      [last10, last10, last10, last10]
+    );
+    if (samePhone.length)
+      return res.status(409).json({ error: 'Phone number already registered' });
+
+    if (email) {
+      const [sameEmail] = await pool.execute(
+        `SELECT login_id FROM \`user\` WHERE email = ?
+         UNION SELECT login_id FROM local_body WHERE email = ?`,
+        [email, email]
+      );
+      if (sameEmail.length)
+        return res.status(409).json({ error: 'Email already registered' });
+    }
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Server error' });
+  }
+
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
