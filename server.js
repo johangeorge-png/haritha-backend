@@ -9,6 +9,7 @@ app.use('/api/violations', violations.open);
 app.use(express.json());
 
 app.use('/api/citizen', require('./routes/citizen'));
+app.use('/api/institution', require('./routes/institution'));
 app.use('/api', require('./routes/auth'));
 app.use('/api/password', require('./routes/password_reset'));
 app.use('/api/admin', requireAuth, requireRole('Admin'), require('./routes/admin'));

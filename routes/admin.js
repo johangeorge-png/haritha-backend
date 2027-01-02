@@ -19,16 +19,19 @@ router.get('/stats', async (req, res) => {
        FROM login GROUP BY role, account_status`
     );
     const sum = (fn) => rows.filter(fn).reduce((s, r) => s + Number(r.c), 0);
-    const active = (role) => sum((r) => r.role === role && r.account_status === 'Active');
+    // Ignores capital letters and extra spaces, as MySQL does when listing users
+    const same = (a, b) => String(a).trim().toLowerCase() === b.toLowerCase();
+    const active = (role) =>
+      sum((r) => same(r.role, role) && same(r.account_status, 'Active'));
 
     res.json({
       households: active('Citizen'),
       commercial: active('Institution'),
       collectors: active('Collector'),
       localBodies: active('Local Body'),
-      totalUsers: sum((r) => r.role !== 'Admin' && r.account_status === 'Active'),
-      pending: sum((r) => r.account_status === 'Pending'),
-      blocked: sum((r) => r.account_status === 'Blocked'),
+      totalUsers: sum((r) => !same(r.role, 'Admin') && same(r.account_status, 'Active')),
+      pending: sum((r) => same(r.account_status, 'Pending')),
+      blocked: sum((r) => same(r.account_status, 'Blocked')),
     });
   } catch (e) {
     console.error(e);
@@ -125,8 +128,7 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// Block or unblock an account (Admin accounts cannot be blocked;
-// Collectors are managed only by their Local Body)
+// Block or unblock an account (Admin accounts cannot be blocked)
 router.post('/account-status', async (req, res) => {
   const { login_id, status } = req.body;
   if (!login_id || !['Active', 'Blocked'].includes(status))
@@ -135,7 +137,7 @@ router.post('/account-status', async (req, res) => {
   try {
     const [result] = await pool.execute(
       `UPDATE login SET account_status = ?
-       WHERE login_id = ? AND role NOT IN ('Admin', 'Collector')
+       WHERE login_id = ? AND role <> 'Admin'
          AND account_status IN ('Active', 'Blocked')`,
       [status, login_id]
     );
@@ -147,5 +149,8 @@ router.post('/account-status', async (req, res) => {
     res.status(500).json({ error: 'Server error' });
   }
 });
+
+// View and edit account details
+router.use(require('./admin_edit'));
 
 module.exports = router;

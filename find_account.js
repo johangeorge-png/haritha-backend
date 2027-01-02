@@ -2,7 +2,7 @@ const pool = require('./db');
 
 const CONTACTS = `
   SELECT l.login_id,
-         COALESCE(u.email, lb.email) AS email,
+         COALESCE(u.email, cu.email, lb.email) AS email,
          COALESCE(u.phone, cu.phone, c.phone, lb.phone) AS phone
   FROM login l
   LEFT JOIN \`user\` u ON u.login_id = l.login_id
@@ -22,7 +22,7 @@ async function findAccount(id) {
   let [rows] = await pool.execute(`${CONTACTS} WHERE l.username = ?`, [id]);
   if (rows.length === 0 && id.includes('@')) {
     [rows] = await pool.execute(
-      `${CONTACTS} WHERE COALESCE(u.email, lb.email) = ?`,
+      `${CONTACTS} WHERE COALESCE(u.email, cu.email, lb.email) = ?`,
       [id]
     );
   } else if (rows.length === 0 && phoneDigits(id)) {

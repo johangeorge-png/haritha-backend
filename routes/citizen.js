@@ -34,8 +34,9 @@ router.post('/register', async (req, res) => {
     if (email) {
       const [sameEmail] = await pool.execute(
         `SELECT login_id FROM \`user\` WHERE email = ?
+         UNION SELECT login_id FROM commercial_user WHERE email = ?
          UNION SELECT login_id FROM local_body WHERE email = ?`,
-        [email, email]
+        [email, email, email]
       );
       if (sameEmail.length)
         return res.status(409).json({ error: 'Email already registered' });
