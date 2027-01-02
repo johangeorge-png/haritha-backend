@@ -8,11 +8,17 @@ const violations = require('./routes/violations');
 app.use('/api/violations', violations.open);
 app.use(express.json());
 
+// Registration switch and wrong-password limit (set by the admin)
+const settings = require('./routes/admin_settings');
+app.use(['/api/citizen/register', '/api/institution/register'], settings.registrationGate);
+app.use('/api/login', settings.loginGuard);
+
 app.use('/api/citizen', require('./routes/citizen'));
 app.use('/api/institution', require('./routes/institution'));
 app.use('/api', require('./routes/auth'));
 app.use('/api/password', require('./routes/password_reset'));
 app.use('/api/admin', requireAuth, requireRole('Admin'), require('./routes/admin'));
+app.use('/api/admin', requireAuth, requireRole('Admin'), settings.router);
 app.use('/api/me', requireAuth, require('./routes/me'));
 app.use('/api/account', requireAuth, require('./routes/account'));
 app.use('/api/admin', requireAuth, requireRole('Admin'), require('./routes/admin_accounts'));
