@@ -10,6 +10,7 @@ app.use(express.json());
 
 app.use('/api/citizen', require('./routes/citizen'));
 app.use('/api', require('./routes/auth'));
+app.use('/api/password', require('./routes/password_reset'));
 app.use('/api/admin', requireAuth, requireRole('Admin'), require('./routes/admin'));
 app.use('/api/me', requireAuth, require('./routes/me'));
 app.use('/api/account', requireAuth, require('./routes/account'));
@@ -22,4 +23,4 @@ app.use('/api/localbody/violations', requireAuth, requireRole('Local Body'), vio
 const wards = require('./routes/wards');
 app.use('/api/collector', requireAuth, requireRole('Collector'), wards.collector);
 app.use('/api/localbody/wards', requireAuth, requireRole('Local Body'), wards.localbody);
-app.listen(3000, () => console.log('Server running on port 3000')); 
+app.listen(3000, () => console.log('Server running on port 3000'));

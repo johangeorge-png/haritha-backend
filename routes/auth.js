@@ -2,6 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcrypt');   // or 'bcryptjs' if you switched
 const pool = require('../db');
 const jwt = require('jsonwebtoken');
+const { findAccount } = require('../find_account');
 
 router.post('/login', async (req, res) => {
   const { username, password, role } = req.body;
@@ -9,9 +10,11 @@ router.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'Enter username, password and role' });
 
   try {
+    // The login box takes a User ID, email or phone number
+    const account = await findAccount(String(username).trim());
     const [rows] = await pool.execute(
-      'SELECT login_id, password_hash, role, account_status FROM login WHERE username = ?',
-      [username]
+      'SELECT login_id, password_hash, role, account_status FROM login WHERE login_id = ?',
+      [account ? account.login_id : 0]
     );
     const user = rows[0];
 
